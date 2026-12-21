@@ -1,1 +1,923 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matvareoversikt</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
 
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+
+    .container { max-width: 1000px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+
+    .sync-pill {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      color: #374151;
+    }
+    .sync-pill.live { background: #dcfce7; color: #15803d; }
+    .sync-pill.error { background: #fee2e2; color: #dc2626; }
+
+    .user-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { background: #f9fafb; }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+    .btn-edit {
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+
+    .banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+
+    .auth-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .auth-card h2 { font-size: 1.15rem; margin-bottom: 6px; }
+    .auth-card p { font-size: 0.9rem; color: var(--muted); margin-bottom: 12px; }
+    .auth-form { display: flex; flex-wrap: wrap; gap: 8px; }
+    .auth-form input {
+      flex: 1;
+      min-width: 180px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .auth-error {
+      color: var(--danger);
+      font-size: 0.88rem;
+      margin-top: 8px;
+      min-height: 1.2em;
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card.active { outline: 2px solid var(--primary); }
+    .stat-card .label { font-size: 0.85rem; color: var(--muted); }
+    .stat-card .value { font-size: 1.7rem; font-weight: 700; margin-top: 2px; }
+    .stat-card.expired .value { color: var(--danger); }
+    .stat-card.soon .value { color: var(--warning); }
+    .stat-card.ok .value { color: var(--ok); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .tab.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .toolbar input, .toolbar select {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: var(--card);
+    }
+    .toolbar input { flex: 1; min-width: 200px; }
+
+    /* List / Table */
+    .card-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+
+    table { width: 100%; border-collapse: collapse; min-width: 640px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th {
+      background: #f9fafb;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge.expired { background: var(--danger-bg); color: var(--danger); }
+    .badge.soon { background: var(--warning-bg); color: var(--warning); }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-header h2 { font-size: 1.25rem; }
+    .close-btn {
+      background: none;
+      font-size: 1.4rem;
+      color: var(--muted);
+      padding: 2px 8px;
+    }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    #scanner-reader {
+      width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .scanner-status {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .manual-ean {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .manual-ean input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Matvareoversikt</h1>
+        <span class="sync-pill" id="sync-status">Lokal modus</span>
+        <span class="user-label" id="user-label"></span>
+      </div>
+      <div class="header-actions">
+        <button class="btn-secondary" id="logout-btn" style="display:none;" onclick="logoutUser()">Logg ut</button>
+        <button class="btn-secondary" onclick="openScannerModal()">Skann strekkode</button>
+        <button class="btn-secondary" onclick="exportCSV()">Eksporter CSV</button>
+        <button class="btn-primary" onclick="openItemModal()">+ Legg til vare</button>
+      </div>
+    </header>
+
+    <div class="auth-card" id="auth-panel" style="display:none;">
+      <h2>Logg inn for å synkronisere</h2>
+      <p>Bruk e-post og passord som er opprettet under Firebase Authentication.</p>
+      <form class="auth-form" id="auth-form">
+        <input type="email" id="auth-email" required autocomplete="email" placeholder="E-postadresse">
+        <input type="password" id="auth-password" required autocomplete="current-password" placeholder="Passord">
+        <button type="submit" class="btn-primary">Logg inn</button>
+      </form>
+      <div class="auth-error" id="auth-error"></div>
+    </div>
+
+    <div class="banner" id="firebase-banner" style="display:none;">
+      <strong>Firebase ikke koblet til ennå:</strong> Appen lagrer foreløpig kun lokalt på denne enheten.
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card active" data-status="all" onclick="setStatusFilter('all')">
+        <div class="label">Totalt</div>
+        <div class="value" id="stat-total">0</div>
+      </div>
+      <div class="stat-card expired" data-status="expired" onclick="setStatusFilter('expired')">
+        <div class="label">Utgått</div>
+        <div class="value" id="stat-expired">0</div>
+      </div>
+      <div class="stat-card soon" data-status="soon" onclick="setStatusFilter('soon')">
+        <div class="label">Snart ut (≤ 7d)</div>
+        <div class="value" id="stat-soon">0</div>
+      </div>
+      <div class="stat-card ok" data-status="ok" onclick="setStatusFilter('ok')">
+        <div class="label">OK</div>
+        <div class="value" id="stat-ok">0</div>
+      </div>
+    </div>
+
+    <div class="tabs" id="location-tabs"></div>
+
+    <div class="toolbar">
+      <input type="text" id="search-input" placeholder="Søk etter varenavn eller kategori..." oninput="render()">
+      <select id="sort-select" onchange="render()">
+        <option value="expiry-asc">Utløpsdato (først først)</option>
+        <option value="expiry-desc">Utløpsdato (sist først)</option>
+        <option value="name-asc">Navn (A–Å)</option>
+      </select>
+    </div>
+
+    <div class="card-panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Varenavn</th>
+            <th>Kategori</th>
+            <th>Sted</th>
+            <th>Mengde</th>
+            <th>Utløpsdato</th>
+            <th>Status</th>
+            <th>Handling</th>
+          </tr>
+        </thead>
+        <tbody id="items-tbody"></tbody>
+      </table>
+      <div id="empty-state" class="empty-state" style="display:none;">
+        Ingen matvarer registrert ennå. Trykk <strong>+ Legg til vare</strong> eller <strong>Skann strekkode</strong> for å begynne.
+      </div>
+    </div>
+  </div>
+
+  <!-- Legg til / Rediger vare Modal -->
+  <div class="modal-backdrop" id="item-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-title">Legg til vare</h2>
+        <button class="close-btn" onclick="closeItemModal()">&times;</button>
+      </div>
+      <form id="item-form" onsubmit="saveItem(event)">
+        <input type="hidden" id="item-id">
+        <div class="form-group">
+          <button type="button" class="btn-secondary" style="width:100%;" onclick="openScannerModal(true)">
+            Skann strekkode for å fylle ut automatisk
+          </button>
+        </div>
+        <div class="form-group">
+          <label for="item-name">Varenavn *</label>
+          <input type="text" id="item-name" required placeholder="F.eks. Helmelk 1L">
+        </div>
+        <div class="form-group">
+          <label for="item-category">Kategori</label>
+          <select id="item-category">
+            <option value="Meieri">Meieri</option>
+            <option value="Kjøtt/Fisk">Kjøtt/Fisk</option>
+            <option value="Frukt/Grønt">Frukt/Grønt</option>
+            <option value="Bakevarer">Bakevarer</option>
+            <option value="Tørrvare">Tørrvare</option>
+            <option value="Hermetikk">Hermetikk</option>
+            <option value="Drikke">Drikke</option>
+            <option value="Frossenmat">Frossenmat</option>
+            <option value="Annet">Annet</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="item-location">Oppbevaringssted *</label>
+          <select id="item-location" required>
+            <option value="Kjøleskap">Kjøleskap</option>
+            <option value="Kjøleskap matbod">Kjøleskap matbod</option>
+            <option value="Matbod">Matbod</option>
+            <option value="Fryseboks">Fryseboks</option>
+            <option value="Bod">Bod</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="item-qty">Antall / Mengde</label>
+          <input type="text" id="item-qty" placeholder="F.eks. 2 stk, 500 g">
+        </div>
+        <div class="form-group">
+          <label for="item-expiry">Utløpsdato *</label>
+          <input type="date" id="item-expiry" required>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" onclick="closeItemModal()">Avbryt</button>
+          <button type="submit" class="btn-primary">Lagre vare</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Strekkodeskanner Modal -->
+  <div class="modal-backdrop" id="scanner-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Skann strekkode</h2>
+        <button class="close-btn" onclick="closeScannerModal()">&times;</button>
+      </div>
+      <div id="scanner-reader"></div>
+      <div class="scanner-status" id="scanner-status">Starter kamera...</div>
+      <div class="manual-ean">
+        <input type="text" id="manual-ean-input" placeholder="Eller tast inn strekkode (EAN)">
+        <button type="button" class="btn-primary" onclick="lookupManualEAN()">Søk</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import {
+      getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBtUhk9wXmf1otN7VbdLmdhzMY1uYvcHBM",
+      authDomain: "matoversikt-75ca1.firebaseapp.com",
+      projectId: "matoversikt-75ca1",
+      storageBucket: "matoversikt-75ca1.firebasestorage.app",
+      messagingSenderId: "1084157177331",
+      appId: "1:1084157177331:web:74024f2949151189a23686"
+    };
+
+    const STORAGE_KEY = 'matvareoversikt_items_v1';
+    const COLLECTION_NAME = 'matvarer_familie_1';
+    const LOCATIONS = ['Alle', 'Matbod', 'Kjøleskap', 'Kjøleskap matbod', 'Fryseboks', 'Bod'];
+
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let currentLocation = 'Alle';
+    let currentStatus = 'all';
+    let html5QrCode = null;
+    let scanningFromForm = false;
+    let db = null;
+    let auth = null;
+    let useCloud = false;
+    let unsubscribeSnapshot = null;
+
+    function setSyncBadge(text, cls = '') {
+      const el = document.getElementById('sync-status');
+      el.textContent = text;
+      el.className = `sync-pill ${cls}`.trim();
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    async function logoutUser() {
+      if (!auth) return;
+      try {
+        await signOut(auth);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function initFirebase() {
+      const hasConfig = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
+      const banner = document.getElementById('firebase-banner');
+      const authPanel = document.getElementById('auth-panel');
+      const logoutBtn = document.getElementById('logout-btn');
+      const userLabel = document.getElementById('user-label');
+
+      if (!hasConfig) {
+        banner.style.display = 'block';
+        setSyncBadge('Lokal modus');
+        return;
+      }
+
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        db = getFirestore(app);
+        auth = getAuth(app);
+        banner.style.display = 'none';
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const errEl = document.getElementById('auth-error');
+          errEl.textContent = '';
+          const email = document.getElementById('auth-email').value.trim();
+          const password = document.getElementById('auth-password').value;
+          try {
+            await signInWithEmailAndPassword(auth, email, password);
+          } catch (err) {
+            console.error(err);
+            errEl.textContent = 'Feil e-post eller passord.';
+          }
+        });
+
+        onAuthStateChanged(auth, (user) => {
+          if (unsubscribeSnapshot) {
+            unsubscribeSnapshot();
+            unsubscribeSnapshot = null;
+          }
+
+          if (!user) {
+            useCloud = false;
+            authPanel.style.display = 'block';
+            logoutBtn.style.display = 'none';
+            userLabel.textContent = '';
+            setSyncBadge('Ikke innlogget');
+            return;
+          }
+
+          useCloud = true;
+          authPanel.style.display = 'none';
+          logoutBtn.style.display = 'inline-block';
+          userLabel.textContent = user.email || '';
+          setSyncBadge('Synkroniserer...', 'live');
+
+          unsubscribeSnapshot = onSnapshot(
+            collection(db, COLLECTION_NAME),
+            (snapshot) => {
+              items = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+              saveLocal();
+              setSyncBadge('Synkronisert', 'live');
+              render();
+            },
+            (err) => {
+              console.error(err);
+              setSyncBadge('Synk-feil', 'error');
+            }
+          );
+        });
+      } catch (err) {
+        console.error(err);
+        setSyncBadge('Synk-feil', 'error');
+      }
+    }
+
+    function getDaysLeft(dateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr + 'T00:00:00');
+      return Math.round((exp - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function getStatusInfo(days) {
+      if (days < 0) return { key: 'expired', label: `Utgått (${Math.abs(days)}d siden)` };
+      if (days === 0) return { key: 'soon', label: 'Går ut i dag' };
+      if (days <= 7) return { key: 'soon', label: `${days} dager igjen` };
+      return { key: 'ok', label: `${days} dager igjen` };
+    }
+
+    function formatDateNO(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-');
+      return `${d}.${m}.${y}`;
+    }
+
+    function setStatusFilter(status) {
+      currentStatus = status;
+      document.querySelectorAll('.stat-card').forEach(el => {
+        el.classList.toggle('active', el.dataset.status === status);
+      });
+      render();
+    }
+
+    function renderTabs() {
+      const tabsEl = document.getElementById('location-tabs');
+      tabsEl.innerHTML = LOCATIONS.map(loc => {
+        const count = loc === 'Alle'
+          ? items.length
+          : items.filter(i => i.location === loc).length;
+        const active = loc === currentLocation ? 'active' : '';
+        return `<button class="tab ${active}" data-loc="${loc}">${loc} (${count})</button>`;
+      }).join('');
+
+      tabsEl.querySelectorAll('.tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentLocation = btn.dataset.loc;
+          render();
+        });
+      });
+    }
+
+    function updateStats() {
+      let expired = 0, soon = 0, ok = 0;
+      items.forEach(item => {
+        const days = getDaysLeft(item.expiry);
+        if (days < 0) expired++;
+        else if (days <= 7) soon++;
+        else ok++;
+      });
+      document.getElementById('stat-total').textContent = items.length;
+      document.getElementById('stat-expired').textContent = expired;
+      document.getElementById('stat-soon').textContent = soon;
+      document.getElementById('stat-ok').textContent = ok;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[s]);
+    }
+
+    function render() {
+      updateStats();
+      renderTabs();
+
+      const search = document.getElementById('search-input').value.trim().toLowerCase();
+      const sortBy = document.getElementById('sort-select').value;
+
+      let filtered = items.filter(item => {
+        if (currentLocation !== 'Alle' && item.location !== currentLocation) return false;
+        const days = getDaysLeft(item.expiry);
+        const st = getStatusInfo(days).key;
+        if (currentStatus !== 'all' && st !== currentStatus) return false;
+        if (search) {
+          const hay = `${item.name} ${item.category} ${item.location}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'expiry-asc') return (a.expiry || '').localeCompare(b.expiry || '');
+        if (sortBy === 'expiry-desc') return (b.expiry || '').localeCompare(a.expiry || '');
+        return (a.name || '').localeCompare(b.name || '', 'no');
+      });
+
+      const tbody = document.getElementById('items-tbody');
+      const empty = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+      }
+
+      empty.style.display = 'none';
+      tbody.innerHTML = filtered.map(item => {
+        const days = getDaysLeft(item.expiry);
+        const status = getStatusInfo(days);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(item.name)}</strong></td>
+            <td>${escapeHtml(item.category || '')}</td>
+            <td>${escapeHtml(item.location)}</td>
+            <td>${escapeHtml(item.qty || '-')}</td>
+            <td>${formatDateNO(item.expiry)}</td>
+            <td><span class="badge ${status.key}">${status.label}</span></td>
+            <td style="white-space:nowrap;">
+              <button class="btn-edit" data-edit="${item.id}">Endre</button>
+              <button class="btn-danger" data-delete="${item.id}">Slett</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('[data-edit]').forEach(btn => {
+        btn.addEventListener('click', () => editItem(btn.dataset.edit));
+      });
+      tbody.querySelectorAll('[data-delete]').forEach(btn => {
+        btn.addEventListener('click', () => deleteItem(btn.dataset.delete));
+      });
+    }
+
+    function openItemModal() {
+      document.getElementById('modal-title').textContent = 'Legg til vare';
+      document.getElementById('item-form').reset();
+      document.getElementById('item-id').value = '';
+      if (currentLocation !== 'Alle') {
+        document.getElementById('item-location').value = currentLocation;
+      }
+      document.getElementById('item-modal').classList.add('open');
+    }
+
+    function closeItemModal() {
+      document.getElementById('item-modal').classList.remove('open');
+    }
+
+    function editItem(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('modal-title').textContent = 'Endre vare';
+      document.getElementById('item-id').value = item.id;
+      document.getElementById('item-name').value = item.name;
+      document.getElementById('item-category').value = item.category || 'Annet';
+      document.getElementById('item-location').value = item.location;
+      document.getElementById('item-qty').value = item.qty || '';
+      document.getElementById('item-expiry').value = item.expiry;
+      document.getElementById('item-modal').classList.add('open');
+    }
+
+    async function deleteItem(id) {
+      if (!confirm('Vil du slette denne varen?')) return;
+      if (useCloud && db) {
+        await deleteDoc(doc(db, COLLECTION_NAME, id));
+      } else {
+        items = items.filter(i => i.id !== id);
+        saveLocal();
+        render();
+      }
+    }
+
+    async function saveItem(e) {
+      e.preventDefault();
+      const existingId = document.getElementById('item-id').value;
+      const id = existingId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      const payload = {
+        name: document.getElementById('item-name').value.trim(),
+        category: document.getElementById('item-category').value,
+        location: document.getElementById('item-location').value,
+        qty: document.getElementById('item-qty').value.trim(),
+        expiry: document.getElementById('item-expiry').value
+      };
+
+      if (useCloud && db) {
+        await setDoc(doc(db, COLLECTION_NAME, id), payload);
+      } else {
+        const record = { id, ...payload };
+        if (existingId) items = items.map(i => i.id === id ? record : i);
+        else items.push(record);
+        saveLocal();
+        render();
+      }
+      closeItemModal();
+    }
+
+    function exportCSV() {
+      const header = ['Varenavn', 'Kategori', 'Oppbevaringssted', 'Mengde', 'Utløpsdato', 'Dager igjen'];
+      const sorted = [...items].sort((a, b) => (a.expiry || '').localeCompare(b.expiry || ''));
+      const rows = sorted.map(i => [
+        `"${(i.name || '').replace(/"/g, '""')}"`,
+        `"${(i.category || '').replace(/"/g, '""')}"`,
+        `"${(i.location || '').replace(/"/g, '""')}"`,
+        `"${(i.qty || '').replace(/"/g, '""')}"`,
+        formatDateNO(i.expiry),
+        getDaysLeft(i.expiry)
+      ].join(';'));
+      const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'matvareoversikt.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function openScannerModal(fromForm = false) {
+      scanningFromForm = fromForm;
+      document.getElementById('scanner-modal').classList.add('open');
+      document.getElementById('scanner-status').textContent = 'Starter kamera...';
+      document.getElementById('manual-ean-input').value = '';
+
+      if (!window.isSecureContext && location.hostname !== 'localhost') {
+        document.getElementById('scanner-status').textContent =
+          'Kamera krever sikker tilkobling (HTTPS). Du kan fortsatt skrive inn strekkoden under.';
+        return;
+      }
+
+      try {
+        html5QrCode = new Html5Qrcode('scanner-reader');
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 250, height: 150 } },
+          (decodedText) => {
+            stopScanner();
+            lookupEAN(decodedText);
+          },
+          () => {}
+        );
+        document.getElementById('scanner-status').textContent = 'Hold strekkoden innenfor rammen.';
+      } catch (err) {
+        document.getElementById('scanner-status').textContent =
+          'Fikk ikke tilgang til kameraet. Bruk manuell inntasting under.';
+      }
+    }
+
+    async function stopScanner() {
+      if (html5QrCode) {
+        try {
+          if (html5QrCode.isScanning) await html5QrCode.stop();
+          html5QrCode.clear();
+        } catch (e) {}
+        html5QrCode = null;
+      }
+    }
+
+    async function closeScannerModal() {
+      await stopScanner();
+      document.getElementById('scanner-modal').classList.remove('open');
+    }
+
+    function lookupManualEAN() {
+      const code = document.getElementById('manual-ean-input').value.trim();
+      if (!code) return;
+      stopScanner();
+      lookupEAN(code);
+    }
+
+    function mapCategory(tags = []) {
+      const str = tags.join(' ').toLowerCase();
+      if (str.includes('dairy') || str.includes('milk') || str.includes('cheese') || str.includes('yogurt')) return 'Meieri';
+      if (str.includes('meat') || str.includes('fish') || str.includes('seafood') || str.includes('poultry')) return 'Kjøtt/Fisk';
+      if (str.includes('fruit') || str.includes('vegetable')) return 'Frukt/Grønt';
+      if (str.includes('bread') || str.includes('bakery')) return 'Bakevarer';
+      if (str.includes('beverage') || str.includes('drink') || str.includes('juice')) return 'Drikke';
+      if (str.includes('frozen')) return 'Frossenmat';
+      if (str.includes('canned')) return 'Hermetikk';
+      if (str.includes('pasta') || str.includes('rice') || str.includes('cereal')) return 'Tørrvare';
+      return 'Annet';
+    }
+
+    async function lookupEAN(code) {
+      document.getElementById('scanner-status').textContent = `Søker opp ${code}...`;
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
+        const data = await res.json();
+        await closeScannerModal();
+        if (!scanningFromForm) openItemModal();
+
+        if (data.status === 1 && data.product) {
+          const p = data.product;
+          document.getElementById('item-name').value = p.product_name_no || p.product_name || '';
+          if (p.quantity) document.getElementById('item-qty').value = p.quantity;
+          document.getElementById('item-category').value = mapCategory(p.categories_tags || []);
+        } else {
+          alert(`Fant ingen vare med strekkode ${code}. Du kan skrive inn navnet manuelt.`);
+        }
+        document.getElementById('item-expiry').focus();
+      } catch (err) {
+        await closeScannerModal();
+        if (!scanningFromForm) openItemModal();
+        alert('Kunne ikke slå opp strekkoden (sjekk internettforbindelsen).');
+      }
+    }
+
+    window.logoutUser = logoutUser;
+    window.openScannerModal = openScannerModal;
+    window.closeScannerModal = closeScannerModal;
+    window.lookupManualEAN = lookupManualEAN;
+    window.exportCSV = exportCSV;
+    window.openItemModal = openItemModal;
+    window.closeItemModal = closeItemModal;
+    window.saveItem = saveItem;
+    window.setStatusFilter = setStatusFilter;
+    window.render = render;
+
+    initFirebase();
+    render();
+  </script>
+</body>
+</html>
